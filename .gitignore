@@ -1,0 +1,17 @@
+# Secrets never go in git
+.env
+.env.*
+!.env.example
+.dev.vars
+
+node_modules
+.next/
+.open-next/
+.wrangler/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+.claude/
+.DS_Store
+*.log
