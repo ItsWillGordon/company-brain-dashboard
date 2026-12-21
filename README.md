@@ -1,16 +1,16 @@
-# Knowledge graph visualization in Next.js with sigma.js, better-auth and Cloudflare D1
+# company-brain-dashboard: knowledge graph visualization in Next.js, with sigma.js, better-auth and Cloudflare D1
 
 A Next.js app, not yet deployed, that shows a team's shared Claude Code repo as a knowledge graph, with an approval queue for AI drafts and a night log, built to run on Webflow Cloud.
 
-![Knowledge graph visualization of a made-up design studio: people, projects, playbooks, meetings, skills and night jobs drawn as a coloured network with search, type filters and an org-chart button](docs/img/graph-view.png)
+![Screenshot of the graph view for a made-up design studio: people, projects, playbooks, meetings, skills and night jobs drawn as a coloured network, with search, type filters and an org-chart button](docs/img/graph-view.png)
 
 **Not yet deployed. Google sign-in has not been completed end to end.** Everything below was run on one machine. [Limits](#limits) says what was and wasn't exercised.
 
-It is the companion to [company-brain](https://github.com/ItsWillGordon/company-brain), a template for running Claude Code across a small team from one git repo. That repo builds a graph of its notes, skills and night jobs. This app is where the team looks at it: what links to what, which drafts are waiting for a person, and what ran overnight.
+It is the companion to [company-brain](https://github.com/ItsWillGordon/company-brain), a working example of running Claude Code across a small team from one git repo. That repo builds a graph of its notes, skills and night jobs. This app is where the team looks at it.
 
 Everything on screen is demo data for Northfield Studio, a six-person design studio. Northfield Studio is fictional. Any resemblance to a real business is a coincidence.
 
-## Try it in two minutes
+## Run it locally in demo mode
 
 You need Node 22.18 or newer. No accounts and no keys: local demo mode skips sign-in, and the database is a local file.
 
@@ -55,7 +55,7 @@ npm run demo:seed
 
 Now <http://localhost:3000/app/approvals> has two drafts to approve or reject, and <http://localhost:3000/app/night-log> shows two jobs. Run the seed once: each run adds two more drafts.
 
-![A selected person in the knowledge graph, with the notes they own, the meetings they attended and their department listed in a side panel](docs/img/graph-selected.png)
+![Screenshot of a selected person in the knowledge graph, with the notes they own, the meetings they attended and their department listed in a side panel](docs/img/graph-selected.png)
 
 ## Why it exists
 
@@ -102,15 +102,17 @@ Storage is one D1 database bound as `BRAIN_DB` and one KV namespace bound as `BR
 
 Retention, applied when the brain repo sends a `prune`: nonces 2 days, audit log 45 days, runs 120 days, and a draft nobody decided expires after 21 days.
 
-## What went wrong along the way
+## What broke before it worked
+
+The middleware never ran. Next ignores a `middleware.ts` at the repo root when there is a `src/` folder, and the matcher patterns had the base path written in, which compiled to `/app/app/...`. Every page rendered without a session until a review caught it.
+
+Then the root page was still outside it. The fixed pattern matched `/app/anything` and missed the bare `/app`. It showed up when the production build was asked for the overview page with no session. Each page now checks the session itself as well, and `npm run check:gate` reads the compiled patterns after every build.
+
+The content security policy blocked the app next. `script-src 'self'` stops the small inline scripts Next writes into every page, so nothing interactive started. Each response now carries a fresh nonce.
+
+The base path also tripped everything that builds an address by hand. Links came out as `/app/app/...` and Google's callback address lacked it. And the graph's controls were unstyled, because they were written with utility classes from a CSS framework that was never installed.
 
 [NOTES.txt](NOTES.txt) has the full list.
-
-- **The middleware never ran.** Next ignores a `middleware.ts` at the repo root when there is a `src/` folder, and the matcher patterns had the base path written in, which compiled to `/app/app/...`. Every page rendered without a session until a review caught it.
-- **Then the root page was still outside it.** The fixed pattern matched `/app/anything` and missed the bare `/app`. It showed up when the production build was asked for the overview page with no session. Each page now checks the session itself as well, and `npm run check:gate` reads the compiled patterns after every build.
-- **The content security policy blocked the app.** `script-src 'self'` stops the small inline scripts Next writes into every page, so nothing interactive started. Each response now carries a fresh nonce.
-- **The base path tripped everything that builds an address by hand.** Links came out as `/app/app/...` and Google's callback address lacked it.
-- **The graph's controls were unstyled.** They were written with utility classes from a CSS framework that was never installed.
 
 ## Tests
 
@@ -121,7 +123,7 @@ npm run typecheck
 npm run build && npm run check:gate
 ```
 
-`npm test` needs no server, database or network. It covers the graph parser, which paths are public, the sign-in allowlist, demo mode, the refusal of placeholder secrets, the same-origin rule, the security headers, request signing against the example shared with the brain repo, decisions, action progress, retention, the body size limit and every ingest shape. `check:gate` fails the build if any path is left outside the middleware. GitHub runs all of it, from a clean install, on every push to `main`.
+`npm test` needs no server, database or network. It covers the graph parser, which paths are public, the sign-in allowlist, demo mode, the refusal of placeholder secrets, the same-origin rule and the security headers. It also covers request signing against the example shared with the brain repo, decisions, action progress, retention, the body size limit and every ingest shape. `check:gate` fails the build if any path is left outside the middleware. GitHub runs all of it, from a clean install, on every push to `main`.
 
 ## Limits
 
@@ -137,9 +139,9 @@ This project isn't affiliated with Webflow, Cloudflare, Vercel, Google or Anthro
 
 ## How I built this
 
-I built this with Claude Code. The goal, the rules and the decisions along the way were mine. Claude Code wrote most of the code and the tests to my direction.
+Same way as the brain repo: my goal, my rules and my decisions, with Claude Code writing most of the code and the tests to my direction.
 
-Published as a snapshot on December 21, 2026; the private history stays private.
+Snapshot published December 21, 2026. The private history stays private.
 
 ## Licence
 
