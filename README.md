@@ -133,7 +133,7 @@ npm run build && npm run check:gate
 - The graph is drawn from precomputed positions and has been tried at this demo size only.
 - There is no rate limiting in the app. Put it at the host.
 
-This project isn't affiliated with Webflow, Cloudflare, Vercel, Google or Anthropic.
+This project isn't affiliated with Webflow, Cloudflare, Vercel, Google or Anthropic. Their names are their trademarks.
 
 ## How I built this
 
