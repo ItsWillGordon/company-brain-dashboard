@@ -1,0 +1,159 @@
+Notes from the build
+====================
+
+What was found and fixed while this was built, in the order it was found.
+Taken from the project's build reports. Everything about the company it was
+built for is cut.
+
+
+June 12, 2026
+-------------
+First full review of the app as built. Install, type-check and a production
+build were the gates.
+
+- npm install failed twice on peer dependencies. The Workers adapter needed
+  wrangler 4 and the project pinned 3. A React wrapper for sigma pinned an
+  older graphology and wasn't imported anywhere. Bumped one, removed the other.
+
+- Binding names didn't match. The routes read one set of names for the
+  database and the key-value store. The database layer and wrangler.json
+  declared another. Half the app would have answered 500 at run time.
+
+- The graph page read a NEXT_PUBLIC_ variable for its own address. Those are
+  inlined at build time, and the host only provides variables at run time, so
+  it would have been empty. The page reads the store directly now.
+
+- next/dynamic with ssr: false is refused inside a server component in
+  Next 16. The graph component moved behind a small client wrapper.
+
+- Three routes the rest of the app depended on did not exist: the auth
+  catch-all (without it nobody could sign in), the health check, and the
+  queue the runner collects decisions from.
+
+- One client fetch called a route that had never existed, and another left
+  out the /app base path.
+
+- Lint could not run. Next 16 dropped "next lint", and loading the Next
+  config through ESLint's compatibility layer threw a circular-structure
+  error. Left for later.
+
+
+July 1 and 2, 2026
+------------------
+Second review, after three additions to the graph view and the overview.
+
+- Links built with next/link had the base path written in, so they rendered
+  as /app/app/... and went nowhere. next/link adds it. fetch doesn't.
+
+- A ?node= value that wasn't in the graph became the selection. Every note
+  greyed out with no panel and no visible cause.
+
+- The middleware had never run. Two causes stacked. The file sat at the repo
+  root, and Next ignores it there when a src/ folder exists. And the matcher
+  patterns included the base path, which Next adds itself, so they compiled
+  to /app/app/... and matched nothing. No session check and no security
+  headers on any page. Nothing was deployed, so it was only ever exposed on
+  one machine.
+
+
+July 13, 2026
+-------------
+Sign-in page.
+
+- The sidebar linked to the auth library's sign-in endpoint. That endpoint
+  only answers POST, so the link was a 404. Added a page with a button.
+
+- The auth client throws when its base URL is relative. It takes the mount
+  path as a separate option.
+
+
+December 21, 2026
+-----------------
+Cutting this version out, writing tests, and running it three ways: next dev
+with local D1 and KV, a production build with next start, and the Workers
+bundle under wrangler dev.
+
+- The overview page was still outside the middleware. The matcher compiled to
+  /app/<something>, which does not match the bare /app. A production build
+  served the overview with no session and no security headers. Added "/" to
+  the matcher, a session check in every page, and a script that reads the
+  compiled patterns after each build.
+
+- The content security policy said script-src 'self'. Next writes inline
+  scripts into every page, and the browser refused all of them, so nothing
+  interactive started. Now a nonce per response.
+
+- Google's callback address was built without the base path, so the browser
+  would have come back to an address outside the app. Set explicitly.
+
+- The graph view was written with utility classes from a CSS framework that
+  was never installed. Its toolbar, chips and drawer had no styles. Rewritten
+  with plain CSS.
+
+- A link that arrived through the ingest route was rendered as a clickable
+  address with no check on its scheme. Only https links are kept now, checked
+  on the way in and again on the way out.
+
+- The sign-in rule said "verified address on the list". The code checked the
+  list and not the verified flag.
+
+- The nonce check was a read followed by a write. Two copies of one request
+  arriving together could both pass the read. One INSERT OR IGNORE now.
+
+- An approval was updated by id alone, so two people deciding at once could
+  both be recorded. The update now only touches a row that is still pending.
+
+- The prune job compared SQLite's datetime('now') text with ISO timestamps.
+  The two formats don't sort the same within a day. Cut-offs are computed as
+  ISO text.
+
+- The ingest route stored whatever shape it was sent. Every payload is
+  parsed and bounded first.
+
+- The dev script didn't say which address to listen on. It binds to
+  127.0.0.1 now.
+
+- Lint works. eslint-config-next 16 ships flat configs that can be imported
+  directly.
+
+- Added local demo mode, a local migration script and a signed sender, so a
+  stranger can run the whole thing with no accounts.
+
+Second pass, after two reviews:
+
+- The signature covered the timestamp, the nonce and the body, and not the
+  method or the path. A request signed for one route would have verified on
+  another. All of it is signed now, and the brain repo's signer and this
+  verifier are tested against one shared worked example.
+
+- The example secrets in .env.example would have been accepted by a deployed
+  copy that was never configured. Outside development the app now answers 503
+  until both secrets are set to something else.
+
+- Demo mode checked the Host header, which the caller chooses. It is an
+  environment flag only, and refused in production builds.
+
+- A state-changing request with no Origin header was let through. It needs a
+  matching one now.
+
+- The body size limit was applied after the whole body had been read. It is
+  counted in bytes while reading.
+
+- Recording a decision and queuing its action were two separate writes. One
+  batch now.
+
+- A completed action could be reported as picked up again.
+
+- The content security policy allowed inline styles and images from any
+  https address. Both tightened. The components use classes for colour, and
+  a production build was checked in Chrome with no violations.
+
+- HSTS claimed every subdomain. It covers this host only by default.
+
+- The demo graph had 21 notes and a label drawn over a neighbouring note.
+  The demo studio grew to 42 notes, and the layout in the brain repo now
+  moves notes off each other's labels.
+
+Still to do: a deployment, and one sign-in against a live Google client.
+Sign-in runs with no auth tables in the database, and that mode is
+unconfirmed.
