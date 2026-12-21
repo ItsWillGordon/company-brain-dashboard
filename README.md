@@ -121,7 +121,7 @@ npm run typecheck
 npm run build && npm run check:gate
 ```
 
-`npm test` needs no server, database or network. It covers the graph parser, which paths are public, the sign-in allowlist, demo mode, the refusal of placeholder secrets, the same-origin rule, the security headers, request signing against the example shared with the brain repo, decisions, action progress, retention, the body size limit and every ingest shape. `check:gate` fails the build if any path is left outside the middleware. CI is set up to run all of it. It has not run yet, and I will update this line after the first run.
+`npm test` needs no server, database or network. It covers the graph parser, which paths are public, the sign-in allowlist, demo mode, the refusal of placeholder secrets, the same-origin rule, the security headers, request signing against the example shared with the brain repo, decisions, action progress, retention, the body size limit and every ingest shape. `check:gate` fails the build if any path is left outside the middleware. GitHub runs all of it, from a clean install, on every push to `main`.
 
 ## Limits
 
